@@ -2,10 +2,12 @@
 @using AppForMovies.Web.API
 @using System.ComponentModel.DataAnnotations
 @using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
 @using System.Text.Json
 @using AppForMovies.Web.Components.Shared
 @inject AppForMovies.Web.API.AppForMoviesAPIClient apiservice
 
+@inject ILogger<CreateRental> logger
 
 @inject RentalStateContainer rentalState
 @inject NavigationManager Navigation
@@ -26,13 +28,13 @@
     <div class="row g-2">
         <div class="col-md">
             <div class="form-floating mb-3">
-                <InputText @bind-Value="rental.CustomerNameSurname" class="form-control" id="NameSurname" />
+                <input type="text" @bind="rental.CustomerNameSurname" class="form-control" id="NameSurname" />
                 <label for="NameSurname">Name and Surname</label>
             </div>
         </div>
         <div class="col-md">
             <div class="form-floating mb-3">
-                <InputText @bind-Value="rental.DeliveryAddress" class="form-control" id="DeliveryAddress" />
+                <input type="text" @bind="rental.DeliveryAddress" class="form-control" id="DeliveryAddress" />
                 <label for="DeliveryAddress">Delivery Address</label>
             </div>
         </div>
@@ -41,11 +43,11 @@
         <div class="col">
             <div class="form-floating">
                 @*a dropdown for selecting the payment method*@
-                <InputSelect class="form-select" @bind-Value="@rental.PaymentMethod" id="PaymentMethod">
-                    <option value="@PaymentMethodTypes.CreditCard" default> CreditCard</option>
+                <select class="form-select" @bind="rental.PaymentMethod" id="PaymentMethod">
+                    <option value="@PaymentMethodTypes.CreditCard"> CreditCard</option>
                     <option value="@PaymentMethodTypes.PayPal" > PayPal</option>
                     <option value="@PaymentMethodTypes.Cash" > Cash</option>
-                </InputSelect>
+                </select>
                 <label for="PaymentMethod">Payment Method</label>
             </div>
         </div>
@@ -107,9 +109,8 @@
 
 @code {
     private RentalForCreateDTO rental => rentalState.Rental;
-
     private bool DialogIsOpen;
-    private bool OkCancel = false; //ok=true cancel=false
+    string message="";
     private void OpenDialog()
     {
         DialogIsOpen = true;
@@ -122,33 +123,17 @@
 
     private async Task OnDialogClose(bool isOk)
     {
-
-
-        OkCancel = isOk;
         DialogIsOpen = false;
-        if (OkCancel)
+        if (isOk)
         {
             // Process the data introduced by the user if they are valid
             if (rental.RentalItems.Count() > 0)
             {
                 try {
-                    AppForMovies.Web.API.RentalForCreateDTO rentalDTO = new API.RentalForCreateDTO()
-                    {
-                        CustomerNameSurname=rental.CustomerNameSurname,
-                        CustomerUserName=rental.CustomerUserName,
-                        DeliveryAddress=rental.DeliveryAddress,
-                        PaymentMethod=(API.PaymentMethodTypes)rental.PaymentMethod,
-                        RentalDateFrom=rental.RentalDateFrom,
-                        RentalDateTo=rental.RentalDateTo,
-                        RentalItems= rental.RentalItems.Select(ri=>new API.RentalItemDTO()
-                        {
-                            MovieID=ri.MovieID, Title=ri.Title, Genre=ri.Genre,PriceForRenting=ri.PriceForRenting, Description=ri.Description
-                        }
-                        ).ToList(),
-                    };
-                    var rented = await apiservice.CreateRentalAsync(rentalDTO);
+
+                    RentalDetailDTO? rented = await apiservice.CreateRentalAsync(rental);
                     rentalState.RentalProcessed();
-                    Navigation.NavigateTo($"/rentals/detailrental/?RentalID={rented.Id}");
+                    Navigation.NavigateTo(uri: $"/rentals/detailrental/?RentalID={rented.Id}");
                 }
                 catch (AppForMovies.Web.API.ApiException<AppForMovies.Web.API.ValidationProblemDetails> apiexceptionvalidation)
                 {
@@ -158,22 +143,23 @@
                     if (apiexceptionvalidation.Result.Errors.Values != null)
                     {
                         message = "";
-                        foreach (var errors in apiexceptionvalidation.Result.Errors.Values)
+                        foreach (ICollection<string> errors in apiexceptionvalidation.Result.Errors.Values)
                             //https://learn.microsoft.com/en-us/dotnet/api/system.string.join?view=net-7.0
-                            message = string.Join("(*) ", message, string.Join(" (*) ", errors));
+                            message = string.Join(separator: "(*) ", message, string.Join(separator: " (*) ", errors));
                     }
 
                 }
                 catch (AppForMovies.Web.API.ApiException apiexception)
                 {
                     //we need to inform user that there was some other error while processing the request
-                    string message = "Error while processing your request, please try again later!";
+                     message = "Error while processing your request, please try again later!";
+                     logger.LogError(message: $"Error! There was an error while connecting to the CreateRentalAsync service. Error code: {apiexception.StatusCode} Message: {apiexception.Message}");  
 
                 }
             }
         }
     }
-    string message="";
+
 
 
     protected override async Task OnInitializedAsync()
