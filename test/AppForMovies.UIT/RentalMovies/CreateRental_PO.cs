@@ -15,7 +15,7 @@ namespace AppForMovies.UIT.RentalMovies {
         private IWebElement FindValidationError() => _driver.FindElement(By.Id("ValidationError"));
 
 
-
+        private By _validationError = By.Id("ValidationError");
 
         public CreateRental_PO(IWebDriver driver, ITestOutputHelper output)
             : base(driver, output) {
@@ -56,7 +56,9 @@ namespace AppForMovies.UIT.RentalMovies {
         }
 
         public string ReturnValidationError() {
-            return FindValidationError().Text;
+            WaitForBeingVisible(_validationError);
+            var error=_driver.FindElement(_validationError);
+            return error.Text;
 
         }
 

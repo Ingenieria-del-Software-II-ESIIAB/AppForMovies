@@ -6,10 +6,6 @@ namespace AppForMovies.Web {
             RentalItems = new List<RentalItemDTO>()
         };
 
-        public event Action? OnChange;
-
-        private void NotifyStateChanged() => OnChange?.Invoke();
-
 
         public void AddMovieToRental(MovieForRentalDTO movie) {
             if (!Rental.RentalItems.Any(ri => ri.MovieID == movie.Id))
